@@ -1,0 +1,47 @@
+{
+    "name": "malinichevvv/yii2-access",
+    "description": "Powerful, flexible RBAC extension for Yii2 with role inheritance, dynamic rules, PHP 8 attributes, caching and audit log",
+    "keywords": ["yii2", "rbac", "access", "permissions", "roles", "access-control"],
+    "type": "yii2-extension",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Vladyslav Malinichev",
+            "email": "malinichevvv@gmail.com"
+        }
+    ],
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ],
+    "require": {
+        "php": ">=8.1",
+        "yiisoft/yii2": "~2.0.45"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
+        },
+        "fxp-asset": {
+            "enabled": false
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "malinichevvv\\access\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "malinichevvv\\access\\tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "bootstrap": "malinichevvv\\access\\AccessBootstrap"
+    }
+}
