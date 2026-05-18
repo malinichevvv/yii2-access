@@ -151,10 +151,14 @@ class AccessControlBehavior extends Behavior
     /**
      * Resolves the controller method corresponding to the given action.
      * Returns `null` when the action is not an inline method (e.g. standalone Action class).
+     *
+     * Mirrors Yii's own inline-action naming so hyphenated action IDs
+     * (e.g. `user-list` → `actionUserList`) are matched correctly — otherwise
+     * method-level attributes on such actions would be silently skipped.
      */
     private function resolveActionMethod(ReflectionClass $classRef, Action $action): ?ReflectionMethod
     {
-        $method = 'action' . ucfirst($action->id);
+        $method = 'action' . str_replace(' ', '', ucwords(str_replace('-', ' ', $action->id)));
         if ($classRef->hasMethod($method)) {
             return $classRef->getMethod($method);
         }

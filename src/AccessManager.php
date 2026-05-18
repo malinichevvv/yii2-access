@@ -58,21 +58,21 @@ class AccessManager extends Component
     // Cache tags
     // -------------------------------------------------------------------------
 
-    public const string CACHE_TAG_PERMISSIONS = 'access:permissions';
-    public const string CACHE_TAG_ROLES       = 'access:roles';
+    public const CACHE_TAG_PERMISSIONS = 'access:permissions';
+    public const CACHE_TAG_ROLES       = 'access:roles';
 
     // -------------------------------------------------------------------------
     // Cache TTL defaults (seconds) — kept as constants for reference / BC
     // -------------------------------------------------------------------------
 
     /** Default TTL for frequently changing data (user assignments). */
-    public const int CACHE_DURATION_SHORT     = 1800;   // 30 min
+    public const CACHE_DURATION_SHORT     = 1800;   // 30 min
     /** Default TTL for user permission sets and role details. */
-    public const int CACHE_DURATION_MEDIUM    = 3600;   // 1 h
+    public const CACHE_DURATION_MEDIUM    = 3600;   // 1 h
     /** Default TTL for role hierarchy and permission-to-role links. */
-    public const int CACHE_DURATION_LONG      = 7200;   // 2 h
+    public const CACHE_DURATION_LONG      = 7200;   // 2 h
     /** Default TTL for rarely changing data — dynamic rule metadata. */
-    public const int CACHE_DURATION_VERY_LONG = 86400;  // 24 h
+    public const CACHE_DURATION_VERY_LONG = 86400;  // 24 h
 
     // -------------------------------------------------------------------------
     // Events — access checks
@@ -317,36 +317,26 @@ class AccessManager extends Component
         }
 
         // --- Core check ---
+        // The per-request pool caches ONLY the static (role/permission) decision.
+        // Dynamic rules are contextual and must be re-evaluated on every call.
         $requestKey = "access:$userId:$permissionCode";
 
         if (isset($this->requestCache[$requestKey])) {
-            // Dynamic params may change the outcome — always re-evaluate rules.
-            if ($params !== null) {
-                $result = $this->checkDynamicRules($userId, $permissionCode, $params);
-            } else {
-                $result = $this->requestCache[$requestKey];
-            }
-            $this->fireAfterCheckEvent($userId, $permissionCode, $params, $result);
-            return $result;
+            $hasPermission = $this->requestCache[$requestKey];
+        } else {
+            $effectiveRoles = $this->getEffectiveRoles($userId);
+            $hasPermission  = !empty($effectiveRoles)
+                && $this->checkPermissionInRoles($effectiveRoles, $permissionCode);
+            $this->requestCache[$requestKey] = $hasPermission;
         }
 
-        $effectiveRoles = $this->getEffectiveRoles($userId);
-
-        if (empty($effectiveRoles)) {
-            $this->requestCache[$requestKey] = false;
-            $this->fireAfterCheckEvent($userId, $permissionCode, $params, false);
-            return false;
-        }
-
-        $hasPermission = $this->checkPermissionInRoles($effectiveRoles, $permissionCode);
-
+        // A denied static check can never be overridden by a dynamic rule:
+        // dynamic rules only further restrict an already-granted permission.
         if (!$hasPermission) {
-            $this->requestCache[$requestKey] = false;
             $this->fireAfterCheckEvent($userId, $permissionCode, $params, false);
             return false;
         }
 
-        $this->requestCache[$requestKey] = true;
         $result = $this->checkDynamicRules($userId, $permissionCode, $params);
 
         $this->fireAfterCheckEvent($userId, $permissionCode, $params, $result);
@@ -372,7 +362,12 @@ class AccessManager extends Component
     }
 
     /**
-     * Checks multiple permissions for a user in a single query.
+     * Checks multiple permissions for a user.
+     *
+     * The static role/permission set is resolved with a single query; any
+     * dynamic rule attached to a granted permission is then evaluated
+     * (with `null` params) so the result stays consistent with
+     * {@see checkAccess()} called without params.
      *
      * @param int      $userId          User ID.
      * @param string[] $permissionCodes List of permission codes.
@@ -384,7 +379,8 @@ class AccessManager extends Component
 
         $result = [];
         foreach ($permissionCodes as $code) {
-            $result[$code] = isset($userPermissions[$code]);
+            $result[$code] = isset($userPermissions[$code])
+                && $this->checkDynamicRules($userId, $code, null);
         }
 
         return $result;
